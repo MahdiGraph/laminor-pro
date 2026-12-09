@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Laminor Pro",
   "short_name": "Laminor Pro",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "تغییر گام، ساده‌سازی با کاپو، راهنمای انگشت‌گذاری، اسکرول خودکار، حالت تاریک، ذخیره گام و پرینت برای لامینور — رایگان و متن‌باز",
   "homepage_url": "https://github.com/MahdiGraph/laminor-pro",
   "icons": {

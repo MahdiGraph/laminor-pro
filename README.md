@@ -16,7 +16,7 @@
 
 ![پنل لامینور پرو بالای آکوردهای یک آهنگ](docs/screenshot-panel.png)
 
-> **نسخه‌ی ۱.۱:** سایت لامینور با طراحی جدید عوض شده و نسخه‌ی ۱.۰ روی اون کار نمی‌کنه. نسخه‌ی جدید با سایت تازه کار می‌کنه و اسکرول خودکار و حالت تاریک هم بهش اضافه شده. اگه نسخه‌ی قبلی رو دارید، [نسخه‌ی جدید](https://github.com/MahdiGraph/laminor-pro/releases/latest) رو نصب کنید ([راهنمای آپدیت](#آپدیت)).
+> **نسخه‌ی ۱.۲:** لامینور دوباره ساختار صفحه‌هاش رو عوض کرد و نسخه‌ی ۱.۱ از کار افتاد. نسخه‌ی ۱.۲ دوباره کار می‌کنه و این بار طوری ساخته شده که با تغییرهای بعدی سایت به این راحتی از کار نیفته ([بیشتر](#اگه-سایت-دوباره-عوض-بشه)). اگه نسخه‌ی قبلی رو دارید، [نسخه‌ی جدید](https://github.com/MahdiGraph/laminor-pro/releases/latest) رو نصب کنید ([راهنمای آپدیت](#آپدیت)).
 
 ## چی کار می‌کنه؟
 
@@ -44,7 +44,7 @@
 
 ### کروم (و Edge، Brave، Opera و بقیه‌ی مرورگرهای کرومیومی)
 
-1. فایل `laminor-pro-chrome-v1.1.0.zip` رو از [صفحه‌ی Releases](https://github.com/MahdiGraph/laminor-pro/releases/latest) دانلود کنید و از حالت فشرده خارج کنید.
+1. فایل `laminor-pro-chrome-v1.2.0.zip` رو از [صفحه‌ی Releases](https://github.com/MahdiGraph/laminor-pro/releases/latest) دانلود کنید و از حالت فشرده خارج کنید.
 2. توی نوار آدرس `chrome://extensions` رو باز کنید (در Edge‏ `edge://extensions` و در Brave‏ `brave://extensions`).
 3. گزینه‌ی **Developer mode** رو در گوشه‌ی صفحه روشن کنید.
 4. روی **Load unpacked** کلیک کنید و پوشه‌ای که از zip درآوردید رو انتخاب کنید (پوشه‌ای که فایل `manifest.json` داخلشه).
@@ -58,7 +58,7 @@
 
 **نصب موقت (همه‌ی نسخه‌های فایرفاکس):**
 
-1. فایل `laminor-pro-firefox-v1.1.0.xpi` رو از [صفحه‌ی Releases](https://github.com/MahdiGraph/laminor-pro/releases/latest) دانلود کنید.
+1. فایل `laminor-pro-firefox-v1.2.0.xpi` رو از [صفحه‌ی Releases](https://github.com/MahdiGraph/laminor-pro/releases/latest) دانلود کنید.
 2. آدرس `about:debugging#/runtime/this-firefox` رو باز کنید.
 3. روی **Load Temporary Add-on…** کلیک کنید و فایل xpi رو انتخاب کنید (یا فایل `manifest.json` داخل پوشه‌ی `extension`).
 4. صفحه‌ی آکورد لامینور رو باز یا رفرش کنید.
@@ -89,6 +89,14 @@
 - **پرینت / PDF:** توی پنل، کنار دکمه‌ی دانلود PDF خود سایت و در منوی ⚙️ نسخه‌ی موبایل هست. Ctrl+P (یا ⌘+P) هم آکوردها رو با گام و کاپوی انتخابی چاپ می‌کنه.
 - **تنظیمات کلی:** روی آیکون افزونه در نوار ابزار کلیک کنید: حالت تاریک، نمایش پیش‌فرض دیاگرام‌ها، ساده‌سازی پیش‌فرض با کاپو، نوشتن نت‌ها با دیز یا بمل، دیاگرام چپ‌دست، پنهان‌کردن دکمه‌های قفل‌شده‌ی خود سایت و لیست آهنگ‌های ذخیره‌شده.
 
+## اگه سایت دوباره عوض بشه
+
+لامینور توی چند هفته دو بار ساختار صفحه‌هاش رو عوض کرده. برای اینکه افزونه با تغییر بعدی از کار نیفته:
+
+- **پیدا کردن آکوردها چندلایه‌ست:** اول با اسم‌هایی که سایت برای بخش‌های آکورد به کار می‌بره (هر شکلی که اسم کلاس‌ها بگیرن)، اگه نشد از روی خود متن: خط‌هایی که فقط آکوردن. صفحه‌ای که آکوردها رو یه‌جا مثل متن نوشته باشه یا آکورد رو بالای هر کلمه بذاره هم پشتیبانی می‌شه. همه‌ی این حالت‌ها توی آزمون‌های خودکار پروژه هست.
+- **اگه باز هم آکوردها پیدا نشد،** افزونه بی‌صدا از کار نمی‌افته: دکمه‌های خود سایت رو برمی‌گردونه و یه پیام کوچیک با لینک «گزارش مشکل» و «نسخه‌ی جدید» نشون می‌ده.
+- **هر روز به‌صورت خودکار** افزونه روی خود سایت لامینور آزمایش می‌شه؛ اگه سایت عوض شده باشه همون روز یه Issue در GitHub باز می‌شه تا زودتر درست بشه.
+
 ## حریم خصوصی
 
 - افزونه هیچ داده‌ای جمع‌آوری نمی‌کنه و هیچ درخواست شبکه‌ای نمی‌فرسته.
@@ -111,7 +119,7 @@
 
 ## English
 
-**Laminor Pro** is a free, open-source browser extension (Chrome, Edge, Brave, Opera and Firefox) that adds player tools to the chord pages of [laminor.org](https://laminor.org), a Persian guitar-chord site. Version 1.1 works with the site's November 2026 redesign, where these tools only open a sign-in/subscription prompt for non-subscribers:
+**Laminor Pro** is a free, open-source browser extension (Chrome, Edge, Brave, Opera and Firefox) that adds player tools to the chord pages of [laminor.org](https://laminor.org), a Persian guitar-chord site, where these tools only open a sign-in/subscription prompt for non-subscribers:
 
 - **Capo simplification** — finds the capo fret that turns a song into the easiest open-chord shapes (e.g. *Taghdir* in C minor, `Ab Bb Cm Gm Eb Fm`, becomes `F G Am Em C Dm` with capo 3).
 - **Transpose** — semitone steps or direct key selection, with key-aware sharp/flat spelling (slash-chord bass notes move too).
@@ -121,6 +129,8 @@
 - **Dark mode** *(new)* — darkens every laminor.org page (the site itself is light only): on, off or following the system setting. Photos keep their colours and printing stays light.
 - **Print / PDF** — a clean print layout with the chosen key, capo and diagrams; Ctrl+P prints the chosen key too.
 - **Simple chords** — reduces extended chords to easy triads (or easier sevenths such as B7).
+
+Version 1.2 works with the site's December 2026 markup and is built to survive the next change: sheets are found by the site's own names for their parts in any class-name format, else by their content (lines made of chords), including one-block `<pre>` sheets and word-by-word layouts; if a song page still can't be read, the site's own tools come back with a notice and a link to report it. A daily GitHub Actions run checks the extension against the live site and opens an issue the day it breaks.
 
 Laminor's rhythm videos and courses are left untouched. Everything else is computed locally from the chords the page already shows; the extension makes no network requests and collects no data. Not affiliated with Laminor.
 
@@ -147,8 +157,12 @@ extension/
 tests/
   core.test.js       unit tests, incl. a check that every chord shape plays
                      exactly the notes of its chord
-  e2e/chromium.js    smoke test against the live site (layout, tools,
-                     navigation without page loads, print, popup)
+  e2e/chromium.js    smoke test against the live site (layout pixel for
+                     pixel, tools, navigation without page loads, print,
+                     dark mode, popup); run daily by live-check.yml
+  e2e/fixtures.js    offline: song pages in every markup the site has used
+                     or plausibly could (other class-name formats, no class
+                     names, a <pre>, word by word, unreadable); run in CI
 scripts/build.mjs    builds dist/*.zip (Chrome) and dist/*.xpi (Firefox)
 ```
 
@@ -156,9 +170,11 @@ scripts/build.mjs    builds dist/*.zip (Chrome) and dist/*.xpi (Firefox)
 npm test                 # unit tests (Node 20+)
 npm run lint             # Mozilla web-ext lint
 npm run build            # installable archives in dist/
-npm install && npx playwright-core install chromium && npm run test:e2e
+npm install && npx playwright-core install chromium
+npm run test:fixtures    # offline markup tests
+npm run test:e2e         # against the live site; saves the page to e2e-artifacts/ on failure
 ```
 
-The site's sheet is hidden and replaced by a deep clone of it in which each chord sits in a slot that keeps the original chord's width, so transposed chords never shift the alignment with the lyrics. The extension waits until React has hydrated the page before touching it, and Next.js keeps visited songs in the DOM (hidden) for the Back button, so each song keeps its own panel and choices. To release, bump `version` in `extension/manifest.json` and `package.json`, then publish a GitHub release — the workflow attaches the archives.
+The site's sheet is hidden and replaced by a deep clone of it in which each chord sits in a slot that keeps the original chord's width, so transposed chords never shift the alignment with the lyrics (until something changes, the copy is pixel-identical to the site's sheet). When the site changes, `src/content/site.js` is the file to look at; the failing live check's artifact holds the new page. The extension waits until React has hydrated the page before touching it, and Next.js keeps visited songs in the DOM (hidden) for the Back button, so each song keeps its own panel and choices. To release, bump `version` in `extension/manifest.json` and `package.json`, then publish a GitHub release — the workflow attaches the archives.
 
 License: [MIT](LICENSE)
