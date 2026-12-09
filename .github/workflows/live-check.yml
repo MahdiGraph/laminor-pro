@@ -1,0 +1,67 @@
+name: Live site check
+
+# Runs the extension against the real laminor.org every day, so a change of
+# the site is noticed the day it happens. A failing run opens an issue (or
+# comments on the open one), which GitHub emails to the repository's
+# watchers, and keeps a copy of the page as a run artifact; the next passing
+# run closes the issue.
+#
+# GitHub pauses scheduled workflows in repositories without activity for 60
+# days (it emails first); turn it back on from the Actions tab.
+
+on:
+  schedule:
+    - cron: '23 5 * * *' # every day, 08:53 in Tehran
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: live-check
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium
+        run: npm ci && npx playwright-core install --with-deps chromium
+      - name: Run the extension on laminor.org
+        # One retry, so a slow or briefly unreachable site doesn't raise an alarm.
+        run: npm run test:e2e || (sleep 120 && npm run test:e2e)
+      - name: Keep the page, to see what the site changed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laminor-page
+          path: e2e-artifacts/
+          if-no-files-found: ignore
+      - name: Open or update the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create live-check --color B60205 --description "Daily check against laminor.org" 2>/dev/null || true
+          number=$(gh issue list --state open --label live-check --json number --jq '.[0].number')
+          body="The daily check against laminor.org failed on $(date -u +%F): the site has probably changed. The run's log and a copy of the page (artifact \"laminor-page\"): $RUN_URL"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "Live check failed: laminor.org may have changed" --label live-check --body "$body"
+          fi
+      - name: Close the issue once it passes again
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for number in $(gh issue list --state open --label live-check --json number --jq '.[].number'); do
+            gh issue close "$number" --comment "The daily check passes again ($(date -u +%F))."
+          done

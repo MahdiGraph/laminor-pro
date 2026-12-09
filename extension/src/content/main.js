@@ -52,21 +52,23 @@
     return { root: first.root, minor: music.MINOR_QUALITIES.has(first.quality) };
   }
 
-  function readSheet(original) {
-    const items = site.lineElements(original).map((el) => ({ text: el.textContent, kind: site.lineKind(el) }));
-    return { items, signature: items.map((item) => `${item.kind || '-'}|${item.text}`).join('\n') };
+  /** What the site's sheet says; a change means the site re-rendered it with other chords. */
+  function signatureOf(original) {
+    return original.textContent;
   }
 
   // ---------- one song page ----------
 
   function createSong(original, { id, saved: initialSaved, carry }) {
-    const { items, signature } = readSheet(original);
-    const model = sheet.parseLines(items);
-    if (!model.chords.length) return null;
+    const signature = signatureOf(original);
+    const built = sheetView.buildSheet(original);
+    if (!built) return null;
+    const { sheet: copy, slots, rtl } = built;
+    const chords = slots.map((s) => s.chord);
 
     const scope = site.pageScope(original);
-    const key = site.readKey(scope) || inferKey(model.chords);
-    const counted = sheet.countChords(model.chords);
+    const key = site.readKey(scope) || inferKey(chords);
+    const counted = sheet.countChords(chords);
     const info = songInfo(scope, id);
     let saved = initialSaved;
 
@@ -172,7 +174,7 @@
             ? uniqueChords.map((c) => ({ name: c.name, voicing: c.voicings[c.index] || null, approx: c.approx }))
             : null,
           leftHanded: prefs.leftHanded,
-          rtl: model.rtl,
+          rtl,
         });
       },
       nextVoicing(name) {
@@ -183,8 +185,7 @@
       },
     };
 
-    const { sheet: copy, slots } = sheetView.buildSheet(model, original);
-    const order = sheetView.readingOrder(slots, model.rtl);
+    const order = sheetView.readingOrder(slots, rtl);
     const ui = LP.panel.createPanel(actions);
 
     function averageDifficulty(s) {
@@ -243,7 +244,7 @@
         dark: Boolean(LP.theme && LP.theme.isDark()),
         notation: prefs.notation,
         leftHanded: prefs.leftHanded,
-        rtl: model.rtl,
+        rtl,
         soundingKeyName: music.keyName(arrange.soundingKey(s), prefs.notation),
         shapeKeyName: music.keyName(arrange.shapeKey(s), prefs.notation),
         keyChoices,
@@ -320,6 +321,7 @@
     };
 
     place();
+    sheetView.markDirections(slots);
     refresh();
     if (saved && !carry) ui.flash('گام ذخیره‌شده‌ی شما برای این آهنگ اعمال شد');
     return song;
@@ -382,10 +384,10 @@
     }
     try {
       const song = createSong(original, { id, saved, carry: carry || takeRecent(id) });
-      tracked.set(original, song ? { status: 'ready', signature: song.signature, song } : { status: 'empty', signature: readSheet(original).signature });
+      tracked.set(original, song ? { status: 'ready', signature: song.signature, song } : { status: 'empty', signature: signatureOf(original) });
       if (song) scheduleScan(0);
     } catch (err) {
-      tracked.set(original, { status: 'empty', signature: readSheet(original).signature });
+      tracked.set(original, { status: 'empty', signature: signatureOf(original) });
       console.error('[Laminor Pro]', err);
     }
   }
@@ -436,7 +438,7 @@
         continue;
       }
       if (entry.status === 'pending') continue;
-      if (readSheet(original).signature !== entry.signature) {
+      if (signatureOf(original) !== entry.signature) {
         // The site re-rendered the sheet with other chords: start over, keeping the player's choices.
         const carry = entry.song ? { ...entry.song.state } : null;
         if (entry.song) entry.song.dispose();
@@ -447,6 +449,79 @@
       if (entry.song) entry.song.place();
     }
     addPrintButtons();
+    checkFound();
+  }
+
+  // ---------- when a song page can't be read ----------
+
+  // If the site changes so much that no sheet is found on a song page, say so
+  // (with a link to report it) and give the page its own tools back, instead
+  // of hiding them and silently doing nothing.
+  let failed = false;
+  let failTimer = 0;
+  let notice = null;
+  const dismissed = new Set();
+
+  function songOnScreen() {
+    return songs().some((song) => song.isVisible());
+  }
+
+  function checkFound() {
+    if (songOnScreen()) {
+      clearTimeout(failTimer);
+      failTimer = 0;
+      if (failed) {
+        failed = false;
+        applyPrefs();
+      }
+      if (notice) notice.hidden = true;
+      return;
+    }
+    if (failTimer || !site.looksLikeSongPage()) return;
+    failTimer = setTimeout(() => {
+      failTimer = 0;
+      const pending = [...tracked.values()].some((entry) => entry.status === 'pending');
+      if (songOnScreen() || pending || !site.looksLikeSongPage()) return;
+      failed = true;
+      applyPrefs();
+      showNotice();
+    }, 4000);
+  }
+
+  function showNotice() {
+    const path = songId();
+    if (dismissed.has(path)) return;
+    if (!notice) {
+      let version = '';
+      try {
+        version = root.chrome.runtime.getManifest().version;
+      } catch (_) {
+        // the extension was reloaded under this page
+      }
+      const issueLink = () => {
+        const issue = new URL('https://github.com/MahdiGraph/laminor-pro/issues/new');
+        issue.searchParams.set('title', `آکوردها پیدا نشد: ${songId()}`);
+        issue.searchParams.set('body', `صفحه: ${location.href}\nنسخه‌ی افزونه: ${version}`);
+        return issue.href;
+      };
+      notice = h(
+        'div',
+        { class: 'lp-notice', role: 'status', dir: 'rtl', 'data-lp-owned': '' },
+        h('b', null, 'لامینور پرو '),
+        'آکوردهای این صفحه را پیدا نکرد. اگر آکوردها را می‌بینید، احتمالاً سایت لامینور تغییر کرده و افزونه باید به‌روز شود. ',
+        h('a', { href: 'https://github.com/MahdiGraph/laminor-pro/releases/latest', target: '_blank', rel: 'noopener' }, 'نسخه‌ی جدید'),
+        ' · ',
+        h('a', { class: 'lp-notice-report', href: issueLink(), target: '_blank', rel: 'noopener', onclick: (e) => {
+          e.currentTarget.href = issueLink(); // this page, if the site moved on since
+        } }, 'گزارش مشکل'),
+        h('button', { type: 'button', class: 'lp-notice-close', 'aria-label': 'بستن', onclick: () => {
+          dismissed.add(songId());
+          notice.hidden = true;
+        } }, '×')
+      );
+    }
+    if (!notice.isConnected) document.body.append(notice);
+    notice.hidden = false;
   }
 
   let scanTimer = 0;
@@ -474,7 +549,7 @@
   });
 
   function applyPrefs() {
-    document.documentElement.toggleAttribute('data-lp-hide-locked', Boolean(prefs.hideLocked));
+    document.documentElement.toggleAttribute('data-lp-hide-locked', Boolean(prefs.hideLocked) && !failed);
   }
 
   storage.onChange((newPrefs, songChanged, changes) => {

@@ -20,6 +20,12 @@ jobs:
         run: npm test
       - name: Lint for Firefox (web-ext)
         run: npm run lint
+      - name: Install Chromium
+        run: npm ci && npx playwright-core install --with-deps chromium
+      # Offline: song pages in every markup the site has used or plausibly
+      # could use next, so a redesign doesn't catch the extension unprepared.
+      - name: Markup tests
+        run: npm run test:fixtures
       - name: Build archives
         run: npm run build
       - uses: actions/upload-artifact@v4

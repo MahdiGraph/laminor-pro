@@ -31,6 +31,23 @@ function extensionId(dir) {
   return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
 }
 
+// When something fails, keep the page (HTML + screenshot) in e2e-artifacts/
+// so the site's new markup can be seen without reproducing the run.
+async function saveEvidence(page) {
+  try {
+    const dir = path.resolve(__dirname, '../../e2e-artifacts');
+    fs.mkdirSync(dir, { recursive: true });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    fs.writeFileSync(path.join(dir, 'page.html'), await page.content());
+    await page.screenshot({ path: path.join(dir, 'page.png'), fullPage: true });
+    console.log(`saved the page to ${dir}`);
+  } catch (err) {
+    console.log('could not save the page:', err.message);
+  }
+}
+
+let currentPage = null;
+
 (async () => {
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'laminor-pro-e2e-')), {
     executablePath: process.env.CHROMIUM_PATH || chromium.executablePath(),
@@ -41,8 +58,14 @@ function extensionId(dir) {
   const errors = [];
   const reactErrors = [];
   const page = await ctx.newPage();
+  currentPage = page;
   // When does dark mode reach the page, compared with its first paint?
   await page.addInitScript(() => {
+    // Elements with a class part (the site's build renames its classes: "x__chord", "x_chord", …).
+    window.__lpParts = (scope, name) => {
+      const re = new RegExp(`(?:^|[_-])${name}(?:$|[_-])`);
+      return [...scope.querySelectorAll(`[class*="${name}"]`)].filter((e) => [...e.classList].some((c) => re.test(c)));
+    };
     window.__darkAt = null;
     new MutationObserver(() => {
       const html = document.documentElement;
@@ -78,30 +101,52 @@ function extensionId(dir) {
     return getComputedStyle(original).display === 'none' && copy.getClientRects().length > 0 && copy.previousElementSibling === original;
   }));
 
-  const site = await page.$$eval('[data-lp-original] [class*="__chord"]:not([class*="__chordLine"])', (els) => els.map((e) => e.textContent.trim()));
+  const site = await page.evaluate(() => window.__lpParts(document.querySelector('[data-lp-original]'), 'chord').map((e) => e.textContent.trim()));
   const ours = await page.locator('[data-lp-sheet]:visible .lp-c-name').allTextContents();
   check('same chords as the site', site.length > 20 && JSON.stringify(site) === JSON.stringify(ours), { site: site.length, ours: ours.length });
 
   const drift = await page.evaluate(() => {
     const copy = document.querySelector('[data-lp-sheet]');
     const original = copy.previousElementSibling;
-    const measure = (sheet, selector) => {
+    const measure = (sheet, elements) => {
       const box = sheet.getBoundingClientRect();
-      return [...sheet.querySelectorAll(selector)].map((e) => {
+      return elements.map((e) => {
         const r = e.getBoundingClientRect();
         return [box.right - r.right, r.top - box.top, r.width];
       });
     };
     original.removeAttribute('data-lp-original');
     copy.style.display = 'none';
-    const a = measure(original, '[class*="__chord"]:not([class*="__chordLine"]), [class*="__lyricLine"]');
+    const inOrder = (list) => list.sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    const a = measure(original, inOrder([...window.__lpParts(original, 'chord'), ...window.__lpParts(original, 'lyricLine')]));
     original.setAttribute('data-lp-original', '');
     copy.style.display = '';
-    const b = measure(copy, '.lp-c, [class*="__lyricLine"]');
+    const b = measure(copy, inOrder([...copy.querySelectorAll('.lp-c'), ...window.__lpParts(copy, 'lyricLine')]));
     if (a.length !== b.length) return 999;
     return Math.max(0, ...a.map((p, i) => Math.max(...p.map((v, j) => Math.abs(v - b[i][j])))));
   });
   check('chords and lyrics keep the site layout', drift <= 1, `${drift.toFixed(2)}px`);
+
+  // Stricter: before any change, the copy looks pixel for pixel like the site's sheet.
+  await page.mouse.move(1, 1);
+  const sheetBox = await page.evaluate(() => {
+    const r = document.querySelector('[data-lp-sheet]').getBoundingClientRect();
+    return { x: r.left, y: r.top + window.scrollY, width: r.width, height: Math.min(r.height, 1200) };
+  });
+  const ourShot = await page.screenshot({ clip: sheetBox, fullPage: true });
+  await page.evaluate(() => {
+    const copy = document.querySelector('[data-lp-sheet]');
+    copy.style.setProperty('display', 'none', 'important');
+    copy.previousElementSibling.style.setProperty('display', 'block', 'important');
+  });
+  const siteShot = await page.screenshot({ clip: sheetBox, fullPage: true });
+  await page.evaluate(() => {
+    const copy = document.querySelector('[data-lp-sheet]');
+    copy.style.removeProperty('display');
+    copy.previousElementSibling.style.removeProperty('display');
+  });
+  check('looks pixel for pixel like the site', ourShot.equals(siteShot));
+
   check('initial chords', (await chords()) === 'Ab Bb Cm Gm Eb Fm', await chords());
   check('original key read from the page', (await page.textContent(`${panel} .lp-key-now`)) === 'Cm');
 
@@ -199,25 +244,29 @@ function extensionId(dir) {
   await page.emulateMedia({ media: 'screen' });
   check("the site's own print (Ctrl+P) prints our chords", printView.panel === 'none' && printView.copy === 'visible' && printView.original === 'none', printView);
 
-  // Moving to another song without a page load, then back.
+  // Moving to another song without a page load, then back. The site's list
+  // of other songs changes, so follow whichever song it links to first.
   const firstSong = await page.locator(`${panel} .lp-key-now`).textContent();
-  await page.locator('section[aria-labelledby="other-artist-songs-title"] a').first().click();
-  await page.waitForFunction(() => /همخونه/.test(decodeURIComponent(location.pathname)), null, { timeout: 30000 });
-  await page.waitForFunction(() => {
+  const nextLink = page.locator('section[aria-labelledby="other-artist-songs-title"] a').first();
+  const nextPath = decodeURIComponent(await nextLink.getAttribute('href'));
+  const nextTitle = (await nextLink.textContent()).trim();
+  await nextLink.click();
+  await page.waitForFunction((p) => decodeURIComponent(location.pathname) === p, nextPath, { timeout: 30000 });
+  await page.waitForFunction((t) => {
     const copy = [...document.querySelectorAll('[data-lp-sheet]')].find((e) => e.getClientRects().length);
-    return copy && /همخونه/.test(copy.closest('section').querySelector('h1').textContent);
-  }, null, { timeout: 30000 }).catch(() => {});
+    return copy && copy.closest('section').querySelector('h1').textContent.includes(t);
+  }, nextTitle, { timeout: 30000 }).catch(() => {});
   const other = await page.evaluate(() => {
     const copy = [...document.querySelectorAll('[data-lp-sheet]')].find((e) => e.getClientRects().length);
     const original = copy && copy.previousElementSibling;
     return {
       panels: [...document.querySelectorAll('.lp-panel')].filter((e) => e.getClientRects().length).length,
       title: copy && copy.closest('section').querySelector('h1').textContent,
-      same: copy && JSON.stringify([...original.querySelectorAll('[class*="__chord"]:not([class*="__chordLine"])')].map((e) => e.textContent.trim())) ===
+      same: copy && JSON.stringify(window.__lpParts(original, 'chord').map((e) => e.textContent.trim())) ===
         JSON.stringify([...copy.querySelectorAll('.lp-c-name')].map((e) => e.textContent)),
     };
   });
-  check('next song (no page load) gets its own panel', other.panels === 1 && /همخونه/.test(other.title || '') && other.same, other);
+  check('next song (no page load) gets its own panel', other.panels === 1 && (other.title || '').includes(nextTitle) && other.same, other);
   await page.goBack();
   await page.waitForFunction(() => /تقدیر/.test(decodeURIComponent(location.pathname)), null, { timeout: 30000 });
   await page.waitForTimeout(1500);
@@ -268,10 +317,12 @@ function extensionId(dir) {
 
   check('no extension errors', errors.length === 0, errors);
   check('no React errors', reactErrors.length === 0, reactErrors);
+  if (failures) await saveEvidence(page);
   await ctx.close();
   console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
   process.exit(failures ? 1 : 0);
-})().catch((err) => {
+})().catch(async (err) => {
   console.error(err);
+  if (currentPage) await saveEvidence(currentPage);
   process.exit(2);
 });

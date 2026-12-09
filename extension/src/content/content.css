@@ -394,7 +394,8 @@
 }
 
 /* Each chord keeps the original chord's width (the invisible ghost) and
-   shows its current name on top of it. */
+   shows its current name on top of it, in the same box, so both sit on the
+   same baseline: pixel for pixel the site's own chord when unchanged. */
 .lp-sheet .lp-c {
   cursor: pointer;
 }
@@ -413,6 +414,19 @@
   top: 0;
   right: 0;
   white-space: pre;
+}
+
+/* In a right-to-left line an inline-block counts as a neutral object and
+   could reorder the line's chords, so there the ghost stays plain inline
+   text and the name is centred over its text box instead. */
+.lp-sheet .lp-c-rtl > .lp-c-in {
+  display: inline;
+}
+
+.lp-sheet .lp-c-rtl .lp-c-name {
+  bottom: 0;
+  display: flex;
+  align-items: center;
 }
 
 /* Lyrics read left to right: names grow from the chord's left edge. */
@@ -549,13 +563,61 @@ html[data-lp-hide-locked] button[aria-label='شروع اسکرول خودکار'
   display: none !important;
 }
 
-/* With only the rhythm-video switch left, let it fill the row. */
-html[data-lp-hide-locked] [class*='__toolsGrid'] {
+/* With only the rhythm-video switch left, let it fill the row.
+   (Matched loosely: the site's build renames its classes, e.g. "x__toolsGrid", "x_toolsGrid".) */
+html[data-lp-hide-locked] [class*='toolsGrid'] {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 
-html[data-lp-hide-locked] [class*='__toolsGrid'] > * {
+html[data-lp-hide-locked] [class*='toolsGrid'] > * {
   border-inline-start-width: 0 !important;
+}
+
+/* ---------- Notice when a song page can't be read ---------- */
+
+.lp-notice {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147482500;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 40px 12px 16px;
+  border: 1px solid #f0d9a8;
+  border-radius: 12px;
+  background: #fffaf0;
+  box-shadow: 0 6px 20px rgba(33, 33, 33, 0.15);
+  color: #3a3a3a;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: right;
+}
+
+.lp-notice[hidden] {
+  display: none;
+}
+
+.lp-notice a {
+  color: #3e7dd0;
+  font-weight: 700;
+}
+
+.lp-notice .lp-notice-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #757575;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
 }
 
 /* ---------- Print / PDF ---------- */
@@ -568,6 +630,7 @@ html[data-lp-hide-locked] [class*='__toolsGrid'] > * {
   .lp-panel,
   .lp-tooltip,
   .lp-scroller,
+  .lp-notice,
   .lp-site-print {
     display: none !important;
   }
@@ -640,7 +703,7 @@ html[data-lp-hide-locked] [class*='__toolsGrid'] > * {
   }
 
   /* Tighter gaps between verses than on screen, so more fits on a page. */
-  .lp-print-root [class*='__sourceLine'][aria-hidden='true'] {
+  .lp-print-root [class*='sourceLine'][aria-hidden='true'] {
     height: 10px !important;
     min-height: 0 !important;
     overflow: hidden;
